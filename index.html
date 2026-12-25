@@ -1,0 +1,84 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>إنجازي</title><meta name="theme-color" content="#0f1524">
+<link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{color-scheme:dark;--bg:#0f1524;--card:#19223a;--line:#2c3858;--gold:#e3bd68;--text:#f3efe4;--mute:#9ca7c2}
+*{box-sizing:border-box;margin:0}body{background:var(--bg);color:var(--text);font:16px/1.7 system-ui,"Noto Naskh Arabic",sans-serif;padding:env(safe-area-inset-top) 14px 96px;max-width:560px;margin:auto}
+header{padding:18px 0 12px;border-bottom:1px solid var(--gold)}h1{font-size:26px;color:var(--gold)}h2{font-size:18px;margin-bottom:8px}small{color:var(--mute)}
+section{background:var(--card);border-radius:14px;padding:14px;margin-top:12px}
+input,textarea,select,button,.file{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 12px;max-width:100%}
+textarea{width:100%;min-height:90px}button,.file{cursor:pointer}.gold{background:var(--gold);color:#17130a;border:0}
+form,.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}form input[name=t]{flex:1;min-width:0}
+.item{display:flex;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}.item span{flex:1;overflow-wrap:anywhere}.done span{text-decoration:line-through;color:var(--mute)}
+input[type=checkbox]{width:22px;height:22px;accent-color:var(--gold)}
+.ring{width:150px;aspect-ratio:1;border-radius:50%;margin:8px auto;display:grid;place-items:center;background:conic-gradient(var(--gold) calc(var(--p)*1%),var(--line) 0)}
+.ring b{width:122px;aspect-ratio:1;border-radius:50%;background:var(--card);display:grid;place-items:center;font-size:30px}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}.cal button{padding:6px 0}.cal .has{border-bottom:3px solid var(--gold)}
+img{max-width:100%;border-radius:10px;display:block;margin-top:8px}
+nav{position:fixed;bottom:0;inset-inline:0;display:flex;overflow-x:auto;background:var(--card);border-top:1px solid var(--line);padding:8px 8px calc(8px + env(safe-area-inset-bottom));gap:6px}
+nav button{white-space:nowrap;flex:1 0 auto}
+</style></head><body>
+<header><h1>إنجازي</h1><div id="date"></div></header><main id="app"></main><nav id="nav"></nav>
+<script>
+const TABS={tasks:'المهام',habits:'العادات',cal:'التقويم',azkar:'الأذكار',health:'الصحة',money:'الأموال',journal:'اليوميات',goals:'الأهداف',backup:'النسخ'};
+const AZ=[['سبحان الله',33],['الحمد لله',33],['الله أكبر',34],['أستغفر الله',100],['لا إله إلا الله',100],['اللهم صل على محمد',10]];
+const blank=()=>({tasks:[],habits:[],azkar:{},health:{},money:[],journal:[],goals:[]});
+const iso=(d=new Date())=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+let S=blank(),tab='tasks',day=iso(),month=new Date(),db;
+const $=q=>document.querySelector(q);
+const store=m=>db.transaction('s',m).objectStore('s');
+function save(){const r=store('readwrite').put(S,'data');r.transaction.onerror=r.transaction.onabort=()=>alert('تعذّر الحفظ. قد تكون ذاكرة الهاتف ممتلئة.')}
+const uid=()=>Date.now()+Math.random();
+const del=(k,i)=>`<button data-a="del" data-k="${k}" data-i="${esc(i)}" aria-label="حذف">✕</button>`;
+const check=(k,x,on,extra='')=>`<div class="item ${on?'done':''}"><input type="checkbox" data-a="tog" data-k="${k}" data-i="${esc(x.id)}" ${on?'checked':''}><span>${esc(x.t)} ${extra}</span>${del(k,x.id)}</div>`;
+const add=(k,ph,more='')=>`<form data-k="${k}"><input name="t" placeholder="${ph}" required>${more}<button class="gold">إضافة</button></form>`;
+const ring=(d,n)=>{const p=n?Math.round(d/n*100):0;return `<div class="ring" style="--p:${p}"><b>${p}%</b></div><center><small>${d} من ${n}</small></center>`};
+const box=(h,b)=>`<section><h2>${h}</h2>${b}</section>`;
+const empty='<small>لا يوجد شيء بعد، أضيفي أول عنصر.</small>';
+const dayTasks=()=>S.tasks.filter(x=>!x.year&&x.date==day);
+const taskBox=(h,l,k)=>box(h,ring(l.filter(x=>x.done).length,l.length)+add(k,'مهمة جديدة')+(l.map(x=>check('tasks',x,x.done)).join('')||empty));
+const V={
+tasks:()=>`<section class="row"><label>يوم المهام <input type="date" id="day" value="${day}"></label></section>`+taskBox('المهام اليومية',dayTasks(),'tasks')+taskBox('المهام السنوية '+day.slice(0,4),S.tasks.filter(x=>x.year==day.slice(0,4)),'annual'),
+habits:()=>box('عادات يوم '+day,ring(S.habits.filter(h=>h.days.includes(day)).length,S.habits.length)+add('habits','عادة جديدة')+(S.habits.map(h=>check('habits',h,h.days.includes(day),`<small>(${h.days.length} يوم)</small>`)).join('')||empty)),
+cal:()=>{const y=month.getFullYear(),m=month.getMonth();let c=['أحد','إثن','ثلا','أرب','خمي','جمع','سبت'].map(d=>`<small>${d}</small>`).join('')+'<i></i>'.repeat(new Date(y,m,1).getDay());
+for(let d=1;d<=new Date(y,m+1,0).getDate();d++){const k=iso(new Date(y,m,d));c+=`<button data-a="day" data-i="${k}" class="${k==day?'gold':''} ${S.tasks.some(t=>t.date==k)?'has':''}">${d}</button>`}
+return box(month.toLocaleDateString('ar-IQ-u-nu-latn',{month:'long',year:'numeric'}),`<div class="row"><button data-a="mon" data-i="-1">السابق</button><button data-a="mon" data-i="1">التالي</button></div><div class="cal">${c}</div>`)},
+azkar:()=>{const a=S.azkar[iso()]||{};return box('أذكار اليوم',AZ.map(([t,n],i)=>`<div class="item"><span>${t}</span><button data-a="zk" data-i="${i}" class="${(a[i]||0)>=n?'gold':''}">${a[i]||0} / ${n}</button></div>`).join(''))},
+health:()=>{const h=S.health[day]||{};return box('صحتي يوم '+day,[['water','أكواب الماء','number'],['sleep','ساعات النوم','number'],['sport','دقائق الرياضة','number'],['weight','الوزن (كغم)','number'],['note','ملاحظة','text']].map(([k,l,t])=>`<div class="item"><span>${l}</span><input type="${t}" min="0" step="any" data-h="${k}" value="${esc(h[k])}"></div>`).join(''))},
+money:()=>{const sum=S.money.reduce((s,x)=>s+x.v,0);return box('الرصيد: '+sum.toLocaleString('en')+' د.ع',add('money','الوصف','<input name="v" type="number" min="0" step="any" placeholder="المبلغ" required><select name="s"><option value="-1">مصروف</option><option value="1">دخل</option></select>')+(S.money.map(x=>`<div class="item"><span>${esc(x.t)} <small>${esc(x.date)}</small></span><b dir="ltr">${x.v>0?'+':''}${Number(x.v).toLocaleString('en')}</b>${del('money',x.id)}</div>`).join('')||empty))},
+journal:()=>box('يومية جديدة','<form data-k="journal"><textarea name="t" placeholder="ماذا حدث اليوم؟" required></textarea><input type="file" name="img" accept="image/*"><button class="gold">حفظ اليومية</button></form>')+box('يومياتي',S.journal.map(x=>`<div class="item"><span><small>${esc(x.date)}</small><br>${esc(x.t)}${x.img?`<img src="${esc(x.img)}" alt="صورة اليومية">`:''}</span>${del('journal',x.id)}</div>`).join('')||empty),
+goals:()=>box('أهدافي',add('goals','هدف جديد')+(S.goals.map(g=>`<div class="item"><span>${esc(g.t)} <small>${Number(g.p)}%</small><br><input type="range" step="5" data-g="${esc(g.id)}" value="${Number(g.p)}"></span>${del('goals',g.id)}</div>`).join('')||empty)),
+backup:()=>box('النسخ الاحتياطي','<p>صدّري نسخة كل أسبوع واحفظيها خارج المتصفح. الاستيراد يستبدل البيانات الحالية.</p><div class="row"><button class="gold" data-a="exp">تصدير نسخة احتياطية</button><label class="file">استيراد<input type="file" id="imp" accept=".json" hidden></label></div>')};
+function render(){const n=new Date(),left=Math.round((new Date(n.getFullYear()+1,0,1)-new Date(n.getFullYear(),n.getMonth(),n.getDate()))/864e5);
+$('#date').innerHTML=`${n.toLocaleDateString('ar-IQ-u-nu-latn',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}<br><small>الأيام المتبقية حتى ${n.getFullYear()+1}: ${left}</small>`;
+$('#app').innerHTML=V[tab]();$('#nav').innerHTML=Object.entries(TABS).map(([k,v])=>`<button data-a="tab" data-i="${k}" class="${k==tab?'gold':''}">${v}</button>`).join('')}
+function shrink(f){return new Promise((ok,no)=>{const i=new Image(),u=URL.createObjectURL(f);i.onload=()=>{const r=Math.min(1,1280/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=i.width*r;c.height=i.height*r;c.getContext('2d').drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',.8))};i.onerror=no;i.src=u})}
+document.onclick=e=>{const b=e.target.closest('button[data-a]');if(!b)return;const{a,k,i}=b.dataset;
+if(a=='tab'){tab=i;scrollTo(0,0)}
+if(a=='day'){day=i;tab='tasks'}
+if(a=='mon')month=new Date(month.getFullYear(),month.getMonth()+ +i,1);
+if(a=='del'){if(!confirm('حذف هذا العنصر؟'))return;S[k]=S[k].filter(x=>x.id!=i);save()}
+if(a=='zk'){const d=S.azkar[iso()]||={};d[i]=Math.min(AZ[i][1],(d[i]||0)+1);save()}
+if(a=='exp'){const l=document.createElement('a');l.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'}));l.download=`injazi-backup-${iso()}.json`;l.click();return}
+render()};
+document.onchange=async e=>{const t=e.target,d=t.dataset;
+if(t.id=='day')day=t.value||iso();
+else if(d.a=='tog'){const x=S[d.k].find(x=>x.id==d.i);if(d.k=='habits')x.days=t.checked?[...x.days,day]:x.days.filter(v=>v!=day);else x.done=t.checked;save()}
+else if(d.h){(S.health[day]||={})[d.h]=t.value;save();return}
+else if(d.g){S.goals.find(g=>g.id==d.g).p=+t.value;save()}
+else if(t.id=='imp'){try{const j=JSON.parse(await t.files[0].text());if(!Object.entries(blank()).every(([k,v])=>j[k]&&Array.isArray(j[k])==Array.isArray(v)))throw 0;if(!confirm('استبدال كل البيانات الحالية بالنسخة؟'))return;S=j;save();alert('تم الاستيراد')}catch{alert('الملف ليس نسخة احتياطية صالحة')}}
+else return;render()};
+document.onsubmit=async e=>{e.preventDefault();const f=e.target,k=f.dataset.k,t=f.t.value.trim();if(!t)return;const x={id:uid(),t};
+if(k=='tasks')x.date=day;if(k=='annual')x.year=day.slice(0,4);if(k=='habits')x.days=[];if(k=='goals')x.p=0;
+if(k=='money'){x.v=f.v.value*f.s.value;x.date=iso()}
+if(k=='journal'){x.date=iso();if(f.img.files[0])try{x.img=await shrink(f.img.files[0])}catch{return alert('تعذّرت قراءة الصورة')}}
+S[k=='annual'?'tasks':k].unshift(x);save();render()};
+const open=indexedDB.open('injazi',1);
+open.onupgradeneeded=()=>open.result.createObjectStore('s');
+open.onsuccess=()=>{db=open.result;const r=store('readonly').get('data');r.onsuccess=()=>{S={...blank(),...r.result};render()}};
+open.onerror=()=>$('#app').textContent='تعذّر فتح التخزين. لا تستخدمي التصفح الخفي.';
+navigator.storage?.persist?.();
+if('serviceWorker'in navigator)navigator.serviceWorker.register('service-worker.js');
+</script></body></html>
