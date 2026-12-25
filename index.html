@@ -24,9 +24,9 @@ nav button{white-space:nowrap;flex:1 0 auto}
 const TABS={tasks:'المهام',habits:'العادات',cal:'التقويم',azkar:'الأذكار',health:'الصحة',money:'الأموال',journal:'اليوميات',goals:'الأهداف',backup:'النسخ'};
 const AZ=[['سبحان الله',33],['الحمد لله',33],['الله أكبر',34],['أستغفر الله',100],['لا إله إلا الله',100],['اللهم صل على محمد',10]];
 const blank=()=>({tasks:[],habits:[],azkar:{},health:{},money:[],journal:[],goals:[]});
-const iso=(d=new Date())=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
+const iso=(d=new Date(2027,0,1))=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-let S=blank(),tab='tasks',day=iso(),month=new Date(),db;
+let S=blank(),tab='tasks',day=iso(),month=new Date(2027,0,1),db;
 const $=q=>document.querySelector(q);
 const store=m=>db.transaction('s',m).objectStore('s');
 function save(){const r=store('readwrite').put(S,'data');r.transaction.onerror=r.transaction.onabort=()=>alert('تعذّر الحفظ. قد تكون ذاكرة الهاتف ممتلئة.')}
@@ -51,7 +51,7 @@ money:()=>{const sum=S.money.reduce((s,x)=>s+x.v,0);return box('الرصيد: '+
 journal:()=>box('يومية جديدة','<form data-k="journal"><textarea name="t" placeholder="ماذا حدث اليوم؟" required></textarea><input type="file" name="img" accept="image/*"><button class="gold">حفظ اليومية</button></form>')+box('يومياتي',S.journal.map(x=>`<div class="item"><span><small>${esc(x.date)}</small><br>${esc(x.t)}${x.img?`<img src="${esc(x.img)}" alt="صورة اليومية">`:''}</span>${del('journal',x.id)}</div>`).join('')||empty),
 goals:()=>box('أهدافي',add('goals','هدف جديد')+(S.goals.map(g=>`<div class="item"><span>${esc(g.t)} <small>${Number(g.p)}%</small><br><input type="range" step="5" data-g="${esc(g.id)}" value="${Number(g.p)}"></span>${del('goals',g.id)}</div>`).join('')||empty)),
 backup:()=>box('النسخ الاحتياطي','<p>صدّري نسخة كل أسبوع واحفظيها خارج المتصفح. الاستيراد يستبدل البيانات الحالية.</p><div class="row"><button class="gold" data-a="exp">تصدير نسخة احتياطية</button><label class="file">استيراد<input type="file" id="imp" accept=".json" hidden></label></div>')};
-function render(){const n=new Date(),left=Math.round((new Date(n.getFullYear()+1,0,1)-new Date(n.getFullYear(),n.getMonth(),n.getDate()))/864e5);
+function render(){const n=new Date(2027,0,1),left=Math.round((new Date(n.getFullYear()+1,0,1)-new Date(n.getFullYear(),n.getMonth(),n.getDate()))/864e5);
 $('#date').innerHTML=`${n.toLocaleDateString('ar-IQ-u-nu-latn',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}<br><small>الأيام المتبقية حتى ${n.getFullYear()+1}: ${left}</small>`;
 $('#app').innerHTML=V[tab]();$('#nav').innerHTML=Object.entries(TABS).map(([k,v])=>`<button data-a="tab" data-i="${k}" class="${k==tab?'gold':''}">${v}</button>`).join('')}
 function shrink(f){return new Promise((ok,no)=>{const i=new Image(),u=URL.createObjectURL(f);i.onload=()=>{const r=Math.min(1,1280/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=i.width*r;c.height=i.height*r;c.getContext('2d').drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',.8))};i.onerror=no;i.src=u})}
